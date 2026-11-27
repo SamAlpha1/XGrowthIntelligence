@@ -102,3 +102,31 @@ def test_invalid_pagination_token_is_rejected() -> None:
             client.get_followers_page("123", pagination_token="../users")
     finally:
         client.close()
+
+
+@pytest.mark.parametrize("retry_after", ["not-a-number", "NaN", "inf", "-inf", "99", "-3"])
+def test_rate_limit_retry_after_is_sanitized(retry_after: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    calls = 0
+
+    def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(429, headers={"retry-after": retry_after})
+        return httpx.Response(200, json={"data": {"id": "1"}})
+
+    monkeypatch.setattr("xgrowth.x_api.time.sleep", fake_sleep)
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=1)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(handler))
+    try:
+        assert client.get_user_by_username("samalpha_")["data"]["id"] == "1"
+    finally:
+        client.close()
+
+    assert calls == 2
+    expected = 1.0 if retry_after in {"not-a-number", "NaN", "inf", "-inf"} else (5.0 if retry_after == "99" else 0.0)
+    assert sleeps == [expected]
