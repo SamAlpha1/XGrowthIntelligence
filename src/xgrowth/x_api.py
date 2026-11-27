@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 import time
 from typing import Any
@@ -62,8 +63,13 @@ class XReadOnlyClient:
             if response.status_code == 429:
                 if attempt + 1 >= attempts:
                     raise XApiError("X API rate limit reached after bounded retries")
-                retry_after = min(float(response.headers.get("retry-after", "1")), 5.0)
-                time.sleep(max(retry_after, 0.0))
+                try:
+                    retry_after = float(response.headers.get("retry-after", "1"))
+                except (TypeError, ValueError):
+                    retry_after = 1.0
+                if not math.isfinite(retry_after):
+                    retry_after = 1.0
+                time.sleep(min(max(retry_after, 0.0), 5.0))
                 continue
 
             if 400 <= response.status_code < 500:
