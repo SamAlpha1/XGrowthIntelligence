@@ -69,3 +69,36 @@ def test_payment_required_fails_once_without_retry() -> None:
         client.close()
 
     assert calls == 1
+
+
+
+@pytest.mark.parametrize("username", ["../tweets", "user?x=1", "name/path", "a" * 16])
+def test_username_path_injection_is_rejected(username: str) -> None:
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
+    try:
+        with pytest.raises(XApiError, match="Invalid X username"):
+            client.get_user_by_username(username)
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("user_id", ["1/../../tweets", "123?x=1", ""])
+def test_user_id_path_injection_is_rejected(user_id: str) -> None:
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
+    try:
+        with pytest.raises(XApiError, match="Invalid X user ID"):
+            client.get_recent_tweets(user_id)
+    finally:
+        client.close()
+
+
+def test_invalid_pagination_token_is_rejected() -> None:
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
+    try:
+        with pytest.raises(XApiError, match="Invalid X pagination token"):
+            client.get_followers_page("123", pagination_token="../users")
+    finally:
+        client.close()
