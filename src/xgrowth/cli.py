@@ -31,9 +31,11 @@ def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int
         return default
     try:
         value = int(raw)
-    except ValueError:
-        return default
-    return min(max(value, minimum), maximum)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer between {minimum} and {maximum}") from exc
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be an integer between {minimum} and {maximum}")
+    return value
 
 
 def command_metrics() -> int:
