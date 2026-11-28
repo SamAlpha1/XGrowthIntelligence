@@ -60,6 +60,7 @@ Do not put the bearer token in source files, variables, issues, logs, or workflo
 
 ## Documentation
 
+- Metrics and upstream commands accept `--output-dir` to keep generated snapshots in a chosen directory (defaults to the current directory).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - [`docs/SAFETY.md`](docs/SAFETY.md)
 - [`docs/SCORING.md`](docs/SCORING.md)
