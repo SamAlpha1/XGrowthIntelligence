@@ -13,6 +13,13 @@ from .upstream.watcher import fetch_latest_snapshot
 from .x_api import XApiError, XReadOnlyClient
 
 
+def _write_json_output(output_dir: Path, filename: str, payload: dict[str, object]) -> Path:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    target = output_dir / filename
+    target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return target
+
+
 def _write_summary(markdown: str) -> None:
     target = os.getenv("GITHUB_STEP_SUMMARY", "").strip()
     if target:
@@ -38,7 +45,8 @@ def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int
     return value
 
 
-def command_metrics() -> int:
+def command_metrics(output_dir: Path | str = Path(".")) -> int:
+    output_dir = Path(output_dir)
     settings = Settings.from_env()
     follower_error: str | None = None
     post_sample_size = _bounded_env_int("X_POST_SAMPLE_SIZE", 5, 5, 100)
@@ -97,9 +105,9 @@ def command_metrics() -> int:
         "ranked_followers": smart_followers[:50],
         "scoring_note": "Project heuristic with explicit evidence coverage; missing features are not imputed.",
     }
-    Path("metrics-snapshot.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
-    Path("daily-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    Path("smart-followers.json").write_text(json.dumps(smart_snapshot, indent=2), encoding="utf-8")
+    _write_json_output(output_dir, "metrics-snapshot.json", snapshot)
+    _write_json_output(output_dir, "daily-report.json", report)
+    _write_json_output(output_dir, "smart-followers.json", smart_snapshot)
 
     metrics = user.get("public_metrics") or {}
     verified_followers = user.get("verified_followers_count", "n/a")
@@ -120,7 +128,8 @@ def command_metrics() -> int:
     return 0
 
 
-def command_upstream() -> int:
+def command_upstream(output_dir: Path | str = Path(".")) -> int:
+    output_dir = Path(output_dir)
     snapshot = fetch_latest_snapshot(token=os.getenv("GITHUB_TOKEN"))
     meaningful_paths = [
         str(item["source_path"])
@@ -145,7 +154,7 @@ def command_upstream() -> int:
         "ignored_nonsemantic_paths": ignored_paths,
         "uncertain_paths": uncertain_paths,
     }
-    Path("upstream-snapshot.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    _write_json_output(output_dir, "upstream-snapshot.json", payload)
     meaningful_text = "\n".join(f"- `{path}`" for path in meaningful_paths) or "- none"
     ignored_text = "\n".join(f"- `{path}`" for path in ignored_paths) or "- none"
     uncertain_text = "\n".join(f"- `{path}`" for path in uncertain_paths) or "- none"
@@ -170,17 +179,19 @@ def command_upstream() -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="xgrowth")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("metrics")
-    sub.add_parser("upstream")
+    metrics = sub.add_parser("metrics")
+    metrics.add_argument("--output-dir", default=".", help="Directory for JSON snapshots (default: current directory).")
+    upstream = sub.add_parser("upstream")
+    upstream.add_argument("--output-dir", default=".", help="Directory for the upstream JSON snapshot (default: current directory).")
     return parser
 
 
 def main() -> int:
     args = build_parser().parse_args()
     if args.command == "metrics":
-        return command_metrics()
+        return command_metrics(args.output_dir)
     if args.command == "upstream":
-        return command_upstream()
+        return command_upstream(args.output_dir)
     raise RuntimeError("Unsupported command")
 
 
