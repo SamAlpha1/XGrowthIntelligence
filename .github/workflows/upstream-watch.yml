@@ -32,7 +32,7 @@ jobs:
       - name: Check upstream
         run: xgrowth upstream
       - name: Preserve evidence snapshot
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: upstream-snapshot
           path: upstream-snapshot.json
