@@ -94,6 +94,39 @@ def test_user_id_path_injection_is_rejected(user_id: str) -> None:
         client.close()
 
 
+@pytest.mark.parametrize("value", [True, 1.5, "10", None])
+def test_recent_tweet_limit_requires_integer(value: object) -> None:
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
+    try:
+        with pytest.raises(XApiError, match="max_results must be an integer"):
+            client.get_recent_tweets("123", max_results=value)  # type: ignore[arg-type]
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("value", [True, 1.5, "10", None])
+def test_follower_page_limit_requires_integer(value: object) -> None:
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
+    try:
+        with pytest.raises(XApiError, match="max_results must be an integer"):
+            client.get_followers_page("123", max_results=value)  # type: ignore[arg-type]
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("value", [True, 1.5, "2", None])
+def test_follower_page_count_requires_integer(value: object) -> None:
+    settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
+    client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
+    try:
+        with pytest.raises(XApiError, match="max_pages must be an integer"):
+            client.get_followers_bounded("123", max_pages=value)  # type: ignore[arg-type]
+    finally:
+        client.close()
+
+
 def test_invalid_pagination_token_is_rejected() -> None:
     settings = Settings(x_username="samalpha_", x_bearer_token="test-token", max_retries=0)
     client = XReadOnlyClient(settings, transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})))
