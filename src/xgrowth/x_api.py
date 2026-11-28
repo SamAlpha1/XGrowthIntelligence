@@ -92,6 +92,12 @@ class XReadOnlyClient:
         raise XApiError(f"Read-only request failed after {attempts} attempts") from last_error
 
     @staticmethod
+    def _bounded_integer(value: int, name: str, minimum: int, maximum: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise XApiError(f"{name} must be an integer")
+        return min(max(value, minimum), maximum)
+
+    @staticmethod
     def _validate_user_id(user_id: str) -> str:
         clean = str(user_id).strip()
         if not re.fullmatch(r"[0-9]{1,32}", clean):
@@ -109,7 +115,7 @@ class XReadOnlyClient:
 
     def get_recent_tweets(self, user_id: str, max_results: int = 10) -> dict[str, Any]:
         user_id = self._validate_user_id(user_id)
-        bounded = min(max(max_results, 5), 100)
+        bounded = self._bounded_integer(max_results, "max_results", 5, 100)
         return self._get(
             f"/users/{user_id}/tweets",
             params={
@@ -128,7 +134,7 @@ class XReadOnlyClient:
         user_id = self._validate_user_id(user_id)
         if pagination_token is not None and not re.fullmatch(r"[A-Za-z0-9._~-]{1,512}", pagination_token):
             raise XApiError("Invalid X pagination token")
-        bounded = min(max(int(max_results), 1), 1000)
+        bounded = self._bounded_integer(max_results, "max_results", 1, 1000)
         params: dict[str, Any] = {
             "max_results": bounded,
             "user.fields": self.USER_FIELDS,
@@ -144,7 +150,7 @@ class XReadOnlyClient:
         page_size: int = 100,
     ) -> list[dict[str, Any]]:
         user_id = self._validate_user_id(user_id)
-        pages = min(max(int(max_pages), 1), 5)
+        pages = self._bounded_integer(max_pages, "max_pages", 1, 5)
         followers: list[dict[str, Any]] = []
         token: str | None = None
         for _ in range(pages):
